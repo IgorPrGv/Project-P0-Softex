@@ -12,10 +12,11 @@ Um estudante que faz revisão de literatura para o TCC precisa transformar o res
 
 ## Como funciona
 
-1. O programa lê o resumo pelo terminal.
-2. Envia o resumo ao modelo com instruções e o formato esperado da ficha.
-3. O modelo devolve um JSON com os campos da ficha.
-4. O programa exibe a ficha no terminal.
+1. O programa lê o resumo pelo terminal e recusa texto vazio, curto demais (menos de 30 palavras) ou longo demais (mais de 600).
+2. Carrega a configuração do `.env` e confere se chave, URL e modelo estão preenchidos.
+3. Envia o resumo ao modelo com instruções e o formato esperado da ficha.
+4. Confere a resposta: JSON válido, todos os campos preenchidos e tipo de estudo dentro da lista.
+5. Exibe a ficha no terminal, ou uma mensagem de erro curta explicando o que fazer.
 
 Campos da ficha:
 
@@ -65,7 +66,7 @@ Nesse caso, troque `uv run python` por `python` nos comandos abaixo. No Linux ou
    ```powershell
    Copy-Item .env.example .env
    ```
-2. Abra o `.env` e preencha `LLM_API_KEY` com a sua chave. O `.env` está no `.gitignore` e não vai para o repositório.
+2. Abra o `.env` e preencha `LLM_API_KEY` com a sua chave. Duas variáveis são opcionais: `LLM_TIMEOUT` (segundos de espera, padrão 60) e `LLM_REASONING_EFFORT` (`none`, `low`, `medium` ou `high`). O Gemini 3.5 "pensa" antes de responder, e esses tokens ocultos contam no limite da resposta; com `low`, a ficha sai mais rápido e não é cortada. Deixe vazio se o provedor não aceitar o parâmetro. O `.env` está no `.gitignore` e não vai para o repositório.
 3. `LLM_BASE_URL` e `LLM_MODEL` já vêm configurados para o Gemini. Para ver os modelos disponíveis para a sua chave:
    ```powershell
    uv run python -c "from dotenv import load_dotenv; load_dotenv(); import os; from openai import OpenAI; c = OpenAI(api_key=os.environ['LLM_API_KEY'], base_url=os.environ['LLM_BASE_URL']); print('\n'.join(m.id for m in c.models.list()))"
@@ -78,7 +79,7 @@ Outro provedor compatível com a API da OpenAI (por exemplo, a LLM institucional
 Colando o resumo:
 
 ```powershell
-uv run python reading_card.py
+uv run python -m reading_card
 ```
 
 Cole o resumo e pressione Enter numa linha vazia.
@@ -86,18 +87,49 @@ Cole o resumo e pressione Enter numa linha vazia.
 A partir de um arquivo (PowerShell 7):
 
 ```powershell
-Get-Content examples\en_empirical_weight_gain_kidney_transplant.txt | uv run python reading_card.py
+Get-Content examples\en_empirical_weight_gain_kidney_transplant.txt | uv run python -m reading_card
 ```
 
-No Linux ou macOS: `uv run python reading_card.py < examples/en_empirical_weight_gain_kidney_transplant.txt`.
+No Linux ou macOS: `uv run python -m reading_card < examples/en_empirical_weight_gain_kidney_transplant.txt`.
+
+## Estrutura do código
+
+```
+reading_card/
+├── __main__.py     # permite `python -m reading_card`
+├── cli.py          # captura e valida a entrada; exibe a ficha ou o erro
+├── config.py       # lê e valida o .env
+├── prompt.py       # monta as mensagens enviadas ao modelo
+├── llm_client.py   # chama a API e converte erros do SDK em erros da aplicação
+├── parser.py       # valida a resposta e cria a ficha
+├── models.py       # ReadingCard e StudyType
+└── errors.py       # erros da aplicação, com mensagem e código de saída
+```
+
+## Erros tratados
+
+O programa não mostra traceback: imprime uma mensagem curta e termina com um código de saída.
+
+| Situação | Mensagem (resumo) | Código |
+|---|---|---|
+| Entrada vazia, curta ou longa demais | Diz o número de palavras recebido e o limite | 1 |
+| `LLM_API_KEY`, `LLM_BASE_URL` ou `LLM_MODEL` ausente ou inválido | Indica a variável a corrigir no `.env` | 2 |
+| Modelo inexistente ou indisponível para a chave (404) | Pede para conferir `LLM_MODEL` | 2 |
+| Chave recusada (401/403; no Gemini, 400) | Pede para conferir `LLM_API_KEY` | 3 |
+| Sem conexão ou URL errada | Pede para conferir a internet e `LLM_BASE_URL` | 3 |
+| Tempo esgotado | Sugere tentar de novo ou aumentar `LLM_TIMEOUT` | 3 |
+| Limite de uso (429) ou provedor fora do ar (5xx) | Pede para tentar mais tarde | 3 |
+| Resposta vazia, JSON inválido, campo faltando, tipo fora da lista ou resposta cortada | Diz o que veio errado | 4 |
 
 ## Exemplos
 
-Os resumos de exemplo estão em `examples/`, com fonte e licença em `examples/FONTES.md`.
+Os resumos de exemplo estão em `examples/` (dois em inglês, do PLOS ONE, e três em português, da revista Texto Livre), com fonte, licença e tipo de estudo esperado em `examples/FONTES.md`.
 
 ## Limitações conhecidas
 
 - A ficha reflete só o resumo. Método e limitações costumam vir incompletos no resumo.
+- O tempo de resposta do Gemini varia muito: de 5 a quase 60 segundos para o mesmo tipo de resumo. Se der tempo esgotado, rode de novo ou aumente `LLM_TIMEOUT`.
+- No plano gratuito do Gemini, muitas chamadas seguidas atingem o limite de uso (erro 429); espere um minuto.
 - No Windows PowerShell 5.1, o envio por `Get-Content ... |` troca acentos por `?`, porque esse terminal envia texto em ASCII para outros programas. Use o PowerShell 7 ou cole o resumo.
 
 ## Licença
