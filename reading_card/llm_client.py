@@ -1,5 +1,7 @@
 """Call the OpenAI-compatible endpoint and turn SDK errors into domain errors."""
 
+import logging
+import time
 from dataclasses import dataclass
 
 import openai
@@ -14,11 +16,7 @@ from reading_card.errors import (
     RequestTimeout,
 )
 
-# Fixed in this level; becomes configurable in the advanced level.
-TEMPERATURE = 0
-# Reasoning models count hidden "thinking" tokens in this limit, so it needs headroom:
-# with 800, gemini-3.5-flash cut the answer in 4 of 5 examples (2026-12-05).
-MAX_TOKENS = 2000
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -43,51 +41,75 @@ def request_completion(settings: Settings, messages: list[dict], client=None) ->
     options = {}
     if settings.reasoning_effort:
         options["reasoning_effort"] = settings.reasoning_effort
+    logger.info(
+        "calling model=%s temperature=%s max_tokens=%s reasoning_effort=%s timeout=%ss",
+        settings.model, settings.temperature, settings.max_tokens,
+        settings.reasoning_effort or "-", settings.timeout,
+    )
+    started = time.perf_counter()
     try:
         response = client.chat.completions.create(
             model=settings.model,
             messages=messages,
-            temperature=TEMPERATURE,
-            max_tokens=MAX_TOKENS,
+            temperature=settings.temperature,
+            max_tokens=settings.max_tokens,
             response_format={"type": "json_object"},
             **options,
         )
-    # APITimeoutError is a subclass of APIConnectionError, so it must come first.
-    except openai.APITimeoutError:
-        raise RequestTimeout(
-            f"O modelo não respondeu em {settings.timeout:g} segundos. Tente de novo "
-            "ou aumente LLM_TIMEOUT no .env."
-        ) from None
-    except openai.APIConnectionError:
-        raise CommunicationFailure(
-            "Não foi possível conectar ao provedor do LLM. Confira a internet e LLM_BASE_URL."
-        ) from None
-    except (openai.AuthenticationError, openai.PermissionDeniedError):
-        raise InvalidCredential(
-            "A chave foi recusada pelo provedor. Confira LLM_API_KEY no .env."
-        ) from None
-    except openai.BadRequestError:
-        # Gemini answers 400 (not 401) when the API key is invalid (verified 2026-12-05).
-        raise InvalidCredential(
-            "O provedor recusou a requisição (400). No Gemini isso indica chave inválida: "
-            "confira LLM_API_KEY no .env."
-        ) from None
-    except openai.NotFoundError:
-        raise InvalidConfig(
-            f"Modelo '{settings.model}' não encontrado ou indisponível para a sua chave. "
-            "Confira LLM_MODEL no .env."
-        ) from None
-    except openai.RateLimitError:
-        raise LLMUnavailable(
-            "Limite de uso do provedor atingido. Espere um pouco e tente de novo."
-        ) from None
-    except openai.APIStatusError as error:
-        raise LLMUnavailable(
-            f"O provedor do LLM está indisponível no momento (erro {error.status_code}). "
-            "Tente de novo mais tarde."
-        ) from None
+    except openai.OpenAIError as error:
+        # Only the error class and HTTP status are logged, never the response body.
+        logger.warning(
+            "model call failed after %.1fs: %s status=%s",
+            time.perf_counter() - started, type(error).__name__,
+            getattr(error, "status_code", "-"),
+        )
+        raise _to_domain_error(error, settings) from None
 
+    elapsed = time.perf_counter() - started
     if not response.choices:
+        logger.info("model replied in %.1fs with no choices", elapsed)
         return ModelReply(content=None, finish_reason=None)
     choice = response.choices[0]
+    usage = getattr(response, "usage", None)
+    logger.info(
+        "model replied in %.1fs finish_reason=%s prompt_tokens=%s completion_tokens=%s total_tokens=%s",
+        elapsed, choice.finish_reason,
+        getattr(usage, "prompt_tokens", "-"), getattr(usage, "completion_tokens", "-"),
+        getattr(usage, "total_tokens", "-"),
+    )
     return ModelReply(content=choice.message.content, finish_reason=choice.finish_reason)
+
+
+def _to_domain_error(error: openai.OpenAIError, settings: Settings) -> Exception:
+    """Translate an SDK error into a domain error with a message for the user."""
+    # APITimeoutError is a subclass of APIConnectionError, so it must come first.
+    if isinstance(error, openai.APITimeoutError):
+        return RequestTimeout(
+            f"O modelo não respondeu em {settings.timeout:g} segundos. Tente de novo "
+            "ou aumente LLM_TIMEOUT no .env."
+        )
+    if isinstance(error, openai.APIConnectionError):
+        return CommunicationFailure(
+            "Não foi possível conectar ao provedor do LLM. Confira a internet e LLM_BASE_URL."
+        )
+    if isinstance(error, (openai.AuthenticationError, openai.PermissionDeniedError)):
+        return InvalidCredential("A chave foi recusada pelo provedor. Confira LLM_API_KEY no .env.")
+    if isinstance(error, openai.BadRequestError):
+        # Gemini answers 400 (not 401) when the API key is invalid (verified 2026-12-05).
+        return InvalidCredential(
+            "O provedor recusou a requisição (400). No Gemini isso indica chave inválida: "
+            "confira LLM_API_KEY no .env."
+        )
+    if isinstance(error, openai.NotFoundError):
+        return InvalidConfig(
+            f"Modelo '{settings.model}' não encontrado ou indisponível para a sua chave. "
+            "Confira LLM_MODEL no .env."
+        )
+    if isinstance(error, openai.RateLimitError):
+        return LLMUnavailable("Limite de uso do provedor atingido. Espere um pouco e tente de novo.")
+    if isinstance(error, openai.APIStatusError):
+        return LLMUnavailable(
+            f"O provedor do LLM está indisponível no momento (erro {error.status_code}). "
+            "Tente de novo mais tarde."
+        )
+    return LLMUnavailable("Falha inesperada ao chamar o provedor do LLM. Tente de novo.")
