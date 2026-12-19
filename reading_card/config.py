@@ -1,4 +1,4 @@
-"""Load and validate the settings from the environment (.env file)."""
+"""Load and validate the settings from the .env file."""
 
 import os
 from collections.abc import Mapping
@@ -8,25 +8,28 @@ from dotenv import load_dotenv
 
 from reading_card.errors import InvalidConfig, MissingCredential
 
-DEFAULT_TIMEOUT_SECONDS = 60.0
+DEFAULT_TIMEOUT_SECONDS = 180.0
+DEFAULT_TEMPERATURE = 0.0
+# Includes the hidden reasoning tokens of the model.
+DEFAULT_MAX_TOKENS = 2000
+REASONING_EFFORTS = ("none", "low", "medium", "high")
 
 
 @dataclass(frozen=True)
 class Settings:
-    # repr=False keeps the key out of logs and tracebacks.
+    # Keep the key out of logs and tracebacks.
     api_key: str = field(repr=False)
     base_url: str
     model: str
-    timeout: float
-    # Empty means the parameter is not sent (for providers that do not accept it).
+    timeout: float = DEFAULT_TIMEOUT_SECONDS
+    temperature: float = DEFAULT_TEMPERATURE
+    max_tokens: int = DEFAULT_MAX_TOKENS
+    # If empty, the parameter is not sent.
     reasoning_effort: str = ""
 
 
-REASONING_EFFORTS = ("none", "low", "medium", "high")
-
-
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
-    """Read the settings from `env` (default: the .env file plus the process environment)."""
+    """Read the settings from the environment."""
     if env is None:
         load_dotenv()
         env = os.environ
@@ -47,13 +50,17 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     if not model:
         raise InvalidConfig("LLM_MODEL não foi definido no .env.")
 
-    timeout_text = env.get("LLM_TIMEOUT", "").strip()
-    try:
-        timeout = float(timeout_text) if timeout_text else DEFAULT_TIMEOUT_SECONDS
-    except ValueError:
-        raise InvalidConfig("LLM_TIMEOUT deve ser um número de segundos.") from None
+    timeout = _read_number(env, "LLM_TIMEOUT", DEFAULT_TIMEOUT_SECONDS, float)
     if timeout <= 0:
         raise InvalidConfig("LLM_TIMEOUT deve ser maior que zero.")
+
+    temperature = _read_number(env, "LLM_TEMPERATURE", DEFAULT_TEMPERATURE, float)
+    if not 0 <= temperature <= 2:
+        raise InvalidConfig("LLM_TEMPERATURE deve estar entre 0 e 2.")
+
+    max_tokens = _read_number(env, "LLM_MAX_TOKENS", DEFAULT_MAX_TOKENS, int)
+    if max_tokens <= 0:
+        raise InvalidConfig("LLM_MAX_TOKENS deve ser um inteiro maior que zero.")
 
     reasoning_effort = env.get("LLM_REASONING_EFFORT", "").strip().lower()
     if reasoning_effort and reasoning_effort not in REASONING_EFFORTS:
@@ -66,5 +73,19 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         base_url=base_url,
         model=model,
         timeout=timeout,
+        temperature=temperature,
+        max_tokens=max_tokens,
         reasoning_effort=reasoning_effort,
     )
+
+
+def _read_number(env: Mapping[str, str], name: str, default, kind):
+    """Read an optional number or return the default."""
+    text = env.get(name, "").strip()
+    if not text:
+        return default
+    try:
+        return kind(text)
+    except ValueError:
+        expected = "um número inteiro" if kind is int else "um número"
+        raise InvalidConfig(f"{name} deve ser {expected} (recebido: '{text}').") from None

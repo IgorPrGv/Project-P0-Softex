@@ -16,7 +16,7 @@ class StudyType(str, Enum):
 
 @dataclass(frozen=True)
 class ReadingCard:
-    """Reading card built from one abstract. Text fields are in Portuguese."""
+    """Reading card of one abstract."""
 
     tipo_estudo: StudyType
     problema: str
@@ -26,7 +26,7 @@ class ReadingCard:
     limitacoes: str
 
 
-# JSON keys the model must return, in display order, with their labels.
+# JSON keys and their labels, in display order.
 FIELD_LABELS = {
     "tipo_estudo": "Tipo de estudo",
     "problema": "Problema",

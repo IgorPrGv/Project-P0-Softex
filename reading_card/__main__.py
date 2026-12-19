@@ -1,4 +1,4 @@
-"""Allow `python -m reading_card`."""
+"""Run the application with `python -m reading_card`."""
 
 from reading_card.cli import main
 

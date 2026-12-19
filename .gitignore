@@ -3,7 +3,7 @@
 .env.*
 !.env.example
 
-# Pull request draft (see docs on contributing)
+# Pull request draft
 pr.md
 
 # Python
