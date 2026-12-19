@@ -1,26 +1,21 @@
-# Ficha de Leitura com LLM (Projeto P0)
+# Ficha de Leitura com LLM
 
-**Vídeo de demonstração:** [assistir no YouTube](LINK_DO_VIDEO)
-
-Aplicação de terminal em Python que transforma o resumo (abstract) de um artigo científico em uma ficha de leitura padronizada, usando um LLM por API.
+Aplicação de terminal em Python que transforma o resumo (*abstract*) de um artigo científico em uma ficha de leitura em português, sempre com os mesmos seis campos. O vídeo de demonstração está [no YouTube](https://youtu.be/R86A6NWDGBM).
 
 ## Problema
 
-Um estudante que faz revisão de literatura para o TCC precisa transformar o resumo de um artigo em uma ficha de leitura padronizada, porque hoje lê e anota cada artigo à mão e perde tempo comparando trabalhos.
+Um estudante que faz revisão de literatura para o TCC precisa transformar o resumo de um artigo em uma ficha de leitura padronizada, porque hoje anota cada artigo à mão e perde tempo na hora de comparar os trabalhos. A ferramenta atende estudantes de graduação e pós-graduação nessa situação, e eu a uso no meu próprio TCC.
 
-**Usuário:** estudantes de graduação e pós-graduação fazendo revisão de literatura. O autor usa a ferramenta no próprio TCC.
+### Por que um LLM
 
-**Por que um LLM:** cada autor escreve o resumo de um jeito. Não há marcadores fixos para "método" ou "resultado", que muitas vezes aparecem na mesma frase, e o resumo pode estar em inglês. Separar e reescrever essas partes em português exige interpretar o texto, o que regras fixas (palavras-chave, expressões regulares) não fazem de forma confiável.
+Cada autor escreve o resumo de um jeito, e a mesma palavra pode ter papéis diferentes. Em um dos exemplos deste repositório, *methods* se refere aos métodos de outros autores, usados na comparação. Em outro, os autores contam que testaram só em ambiente interno, o que é uma limitação, sem usar essa palavra. Uma busca por palavras-chave erraria os dois casos, porque preencher a ficha exige interpretar o texto e reescrevê-lo em português.
 
 ## Como funciona
 
-1. O programa lê o resumo pelo terminal e recusa texto vazio, curto demais (menos de 30 palavras) ou longo demais (mais de 600).
-2. Carrega a configuração do `.env` e confere se chave, URL e modelo estão preenchidos.
-3. Envia o resumo ao modelo com instruções e o formato esperado da ficha.
-4. Confere a resposta: JSON válido, todos os campos preenchidos e tipo de estudo dentro da lista.
-5. Exibe a ficha no terminal, ou uma mensagem de erro curta explicando o que fazer.
-
-Campos da ficha:
+1. O programa lê o resumo pelo terminal e só aceita textos de 30 a 600 palavras.
+2. O resumo segue para o modelo junto com as instruções e o formato da ficha.
+3. A resposta volta em JSON, e o programa confere se ela chegou inteira, se tem os seis campos e se o tipo de estudo é um dos previstos.
+4. A ficha aparece no terminal. Se alguma etapa falhar, aparece uma mensagem curta que explica o que fazer.
 
 | Campo | Conteúdo |
 |---|---|
@@ -29,29 +24,29 @@ Campos da ficha:
 | Método | Como o trabalho resolve |
 | Dados | Base, amostra ou contexto usado |
 | Resultados | Principais achados |
-| Limitações | Limitações citadas pelos autores, ou "não informado" |
+| Limitações | Limitações citadas pelos autores |
+
+Quando o resumo não traz a informação, o campo recebe "não informado".
 
 ## Limites do projeto
 
-- Uma execução trata um resumo e faz uma chamada ao modelo.
-- A ficha usa só o que está no resumo. O programa não lê PDF nem o artigo completo, não compara artigos e não guarda histórico.
-- A saída é sempre em português, mesmo quando o resumo está em inglês.
+Cada execução trata um único resumo, com uma chamada ao modelo, e a ficha sai sempre em português. Ler o PDF, comparar artigos e guardar o histórico das fichas ficaram fora do escopo do P0.
 
 ## Requisitos e versões
 
-| Item | Versão | Para quê |
+| Item | Versão | Uso |
 |---|---|---|
-| Python | 3.12 (testado com 3.12.14; `.python-version` fixa a versão) | Linguagem |
-| `openai` | 3.65.0 | SDK que chama o endpoint compatível com OpenAI |
-| `python-dotenv` | 1.2.4 | Lê o arquivo `.env` |
+| Python | 3.11 ou superior (testado com 3.11, 3.12 e 3.14) | Linguagem |
+| `openai` | 3.65.0 | Chamada ao modelo |
+| `python-dotenv` | 1.2.4 | Leitura do `.env` |
 | `pytest` | 9.2.0 | Testes automatizados |
-| [uv](https://docs.astral.sh/uv/) | qualquer versão recente (recomendado; opcional) | Cria o ambiente e instala as dependências |
+| [uv](https://docs.astral.sh/uv/) | opcional | Ambiente virtual e instalação |
 
-As versões estão fixadas em `requirements.txt`. Também é preciso uma chave de API do Gemini, gratuita: https://aistudio.google.com/apikey
+As bibliotecas estão com versão fixa no `requirements.txt`. Também é preciso ter uma chave de API do Gemini, que é gratuita e pode ser criada no [Google AI Studio](https://aistudio.google.com/apikey).
 
 ## Instalação
 
-Com uv:
+### Com uv
 
 ```powershell
 git clone https://github.com/IgorPrGv/Project-P0-Softex.git
@@ -60,9 +55,7 @@ uv venv
 uv pip install -r requirements.txt
 ```
 
-O `uv venv` cria o ambiente `.venv` com o Python 3.12 (baixa a versão se faltar). Os comandos abaixo usam `uv run`, que executa dentro desse ambiente sem precisar ativá-lo.
-
-Sem uv (precisa do Python 3.12 já instalado):
+### Sem uv
 
 ```powershell
 git clone https://github.com/IgorPrGv/Project-P0-Softex.git
@@ -72,160 +65,161 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-Nesse caso, troque `uv run python` por `python` e `uv run pytest` por `pytest` nos comandos abaixo. No Linux ou macOS, ative com `source .venv/bin/activate`.
+No Linux e no macOS, o ambiente é ativado com `source .venv/bin/activate`. Os comandos das próximas seções usam `uv run`. Sem o uv, basta retirar esse começo e manter o resto do comando.
 
 ## Configuração do acesso ao LLM
 
-1. Copie o modelo de configuração:
-   ```powershell
-   Copy-Item .env.example .env
-   ```
-   (Linux/macOS: `cp .env.example .env`.)
-2. Abra o `.env` e preencha `LLM_API_KEY` com a sua chave. O `.env` está no `.gitignore` e não vai para o repositório.
-3. As outras variáveis já vêm preenchidas para o Gemini:
-
-| Variável | Obrigatória | Padrão no `.env.example` | O que controla |
-|---|---|---|---|
-| `LLM_API_KEY` | Sim | (vazio) | Chave do provedor |
-| `LLM_BASE_URL` | Sim | `https://generativelanguage.googleapis.com/v1beta/openai/` | Endpoint compatível com OpenAI |
-| `LLM_MODEL` | Sim | `gemini-3.5-flash` | Modelo |
-| `LLM_TIMEOUT` | Não | `60` | Segundos de espera pela resposta |
-| `LLM_TEMPERATURE` | Não | `0` | Variação da resposta (0 a 2); 0 deixa a ficha mais estável |
-| `LLM_MAX_TOKENS` | Não | `2000` | Limite de tokens da resposta, incluindo o raciocínio oculto |
-| `LLM_REASONING_EFFORT` | Não | `low` | Quanto o modelo "pensa" antes de responder (`none`, `low`, `medium`, `high`); vazio = não enviar |
-| `LOG_LEVEL` | Não | `INFO` | Detalhe dos registros em `logs/app.log` |
-
-Por que `LLM_REASONING_EFFORT=low`: o Gemini 3.5 raciocina antes de responder, e esses tokens ocultos contam no `LLM_MAX_TOKENS`. Sem o ajuste, a ficha chegou a vir cortada (ver `RELATORIO_EXECUCAO.md`).
-
-Para ver os modelos disponíveis para a sua chave:
+Copie o modelo de configuração e preencha `LLM_API_KEY` com a sua chave. O `.env` está no `.gitignore` e não vai para o repositório.
 
 ```powershell
-uv run python -c "from dotenv import load_dotenv; load_dotenv(); import os; from openai import OpenAI; c = OpenAI(api_key=os.environ['LLM_API_KEY'], base_url=os.environ['LLM_BASE_URL']); print('\n'.join(m.id for m in c.models.list()))"
+Copy-Item .env.example .env
 ```
 
-Outro provedor compatível com a API da OpenAI (por exemplo, a LLM institucional do Devel) pode ser usado trocando `LLM_BASE_URL`, `LLM_MODEL` e `LLM_API_KEY` no `.env`, sem mudar o código. Se o provedor não aceitar `reasoning_effort`, deixe `LLM_REASONING_EFFORT` vazio.
+No Linux e no macOS, use `cp .env.example .env`. As outras variáveis já vêm preenchidas para o Gemini.
+
+| Variável | Valor inicial | O que controla |
+|---|---|---|
+| `LLM_API_KEY` | vazio | Chave do provedor (obrigatória) |
+| `LLM_BASE_URL` | endereço do Gemini | Endpoint compatível com a API da OpenAI (obrigatória) |
+| `LLM_MODEL` | `gemini-3.5-flash` | Modelo usado (obrigatória) |
+| `LLM_TIMEOUT` | `180` | Segundos de espera pela resposta |
+| `LLM_TEMPERATURE` | `0` | Variação da resposta, de 0 a 2 |
+| `LLM_MAX_TOKENS` | `2000` | Limite de tokens, que inclui o raciocínio oculto do modelo |
+| `LLM_REASONING_EFFORT` | `low` | Esforço de raciocínio do modelo (`none`, `low`, `medium` ou `high`) |
+| `LOG_LEVEL` | `INFO` | Nível de detalhe dos registros |
+
+Para usar outro provedor compatível com a API da OpenAI, como a LLM institucional do curso, troque a URL, o modelo e a chave no `.env`. Se ele não aceitar o parâmetro de raciocínio, deixe `LLM_REASONING_EFFORT` vazio.
 
 ## Execução
 
-Colando o resumo:
+Para colar o resumo no terminal, execute o comando abaixo, cole o texto e pressione Enter em uma linha vazia.
 
 ```powershell
 uv run python -m reading_card
 ```
 
-Cole o resumo e pressione Enter numa linha vazia.
-
-A partir de um arquivo (PowerShell 7):
+A leitura termina na primeira linha vazia. Se o resumo tiver parágrafos separados, salve o texto em um arquivo e envie pelo PowerShell 7.
 
 ```powershell
-Get-Content examples\pt_review_ml_education.txt | uv run python -m reading_card
+Get-Content examples\robotics\robot_model_identification_review.txt | uv run python -m reading_card
 ```
 
-No Linux ou macOS: `uv run python -m reading_card < examples/pt_review_ml_education.txt`.
+No Linux e no macOS, o comando equivalente é `uv run python -m reading_card < examples/robotics/robot_model_identification_review.txt`.
 
-## Exemplo de entrada e saída
+## Exemplos de entrada e saída
 
-Entrada: `examples/pt_empirical_ambiguity_llms.txt` (resumo de Moraes et al., 2025, revista Texto Livre).
-
-Saída (execução real em 2026-12-05):
+A ficha abaixo foi gerada pelo programa a partir de `examples/robotics/gaussian_process_mpc_path_following.txt`, o resumo de Wang et al. (2023).
 
 ```
 FICHA DE LEITURA
-Tipo de estudo : empirico
-Problema       : A ambiguidade linguística em sistemas de processamento de linguagem natural (NLP), especificamente nos modelos ChatGPT (3.5) e Gemini.
-Método         : Avaliação qualitativa e quantitativa da capacidade dos modelos em tipificar, explicar, desambiguar e gerar frases ambíguas nos níveis semântico, sintático e lexical.
-Dados          : Um corpus desenvolvido com 120 frases ambíguas e não ambíguas em Português Brasileiro.
-Resultados     : Os modelos apresentaram explicações frequentemente inconsistentes e equívocos nas respostas, atingindo uma acurácia máxima de apenas 49,58%.
+Tipo de estudo : proposta_de_metodo
+Problema       : Controle de seguimento de trajetória de alto desempenho para robôs móveis terrestres operando em terrenos off-road.
+Método         : Combina aprendizado baseado em Processos Gaussianos (GP) e linearização por retroalimentação (FBL) com controle preditivo baseado em modelo (MPC), chamado GP-FBLMPC.
+Dados          : Dados de observação coletados durante experimentos de campo em ambiente externo utilizando um robô móvel Clearpath Husky A200.
+Resultados     : O GP-FBLMPC apresentou desempenho comparável ao GP-NMPC em erros de seguimento, com maior capacidade de generalização para caminhos não treinados e maior eficiência computacional. Exigiu poucos dados de treinamento para reduzir erros em novos caminhos complexos no mesmo terreno.
 Limitações     : não informado
 ```
 
-Exemplo de falha (entrada curta):
+Com um texto curto demais, o programa avisa antes de chamar o modelo.
 
 ```
 > "texto curto" | uv run python -m reading_card
 Erro: Texto curto demais (2 palavras). Um resumo tem pelo menos 30.
 ```
 
-Os cinco resumos de exemplo estão em `examples/` (dois em inglês, do PLOS ONE, e três em português, da revista Texto Livre), com fonte, licença e tipo de estudo esperado em `examples/FONTES.md`.
+A pasta `examples/` traz dez resumos em inglês, cinco sobre saúde mental com dispositivos vestíveis e cinco sobre modelagem e controle de robôs. O arquivo [`examples/FONTES.md`](examples/FONTES.md) informa o artigo, a licença e o tipo de estudo esperado de cada um.
 
-## Estrutura do código
+## Estrutura do repositório
 
 ```
-reading_card/
-├── __main__.py        # permite `python -m reading_card`
-├── cli.py             # captura e valida a entrada; exibe a ficha ou o erro
-├── config.py          # lê e valida o .env
-├── prompt.py          # monta as mensagens enviadas ao modelo
-├── llm_client.py      # chama a API e converte erros do SDK em erros da aplicação
-├── parser.py          # valida a resposta e cria a ficha
-├── models.py          # ReadingCard e StudyType
-├── errors.py          # erros da aplicação, com mensagem e código de saída
-└── logging_setup.py   # registros em logs/app.log
-tests/                 # testes com pytest, sem chamada real ao LLM
+Project-P0-Softex/
+├── README.md               # este arquivo
+├── RELATORIO_EXECUCAO.md   # evolução, decisões, testes, falhas e uso de IA
+├── LICENSE                 # licença MIT
+├── requirements.txt        # dependências com versões fixas
+├── .python-version         # versão do Python usada pelo uv (3.12)
+├── .env.example            # modelo do .env, sem a chave
+├── .gitignore              # deixa fora do Git o .env, o .venv e os logs
+├── pytest.ini              # configuração dos testes
+├── reading_card/           # o programa
+│   ├── __main__.py         # permite `python -m reading_card`
+│   ├── cli.py              # lê e confere a entrada, mostra a ficha ou o erro
+│   ├── config.py           # lê e confere o .env
+│   ├── prompt.py           # monta as instruções e o resumo enviados ao modelo
+│   ├── llm_client.py       # chama a API e traduz os erros do SDK
+│   ├── parser.py           # confere a resposta e cria a ficha
+│   ├── models.py           # a ficha (ReadingCard) e os tipos de estudo (StudyType)
+│   ├── errors.py           # erros do programa, com mensagem e código de saída
+│   └── logging_setup.py    # registros em logs/app.log
+├── tests/                  # testes com pytest e cliente falso, sem chamar o LLM
+└── examples/               # dez resumos reais para testar
+    ├── FONTES.md           # artigo, DOI, licença e tipo esperado de cada resumo
+    ├── mental_health/      # cinco resumos de saúde mental com vestíveis
+    └── robotics/           # cinco resumos de identificação e controle de robôs
 ```
 
 ## Erros tratados
 
-O programa não mostra traceback: imprime uma mensagem curta e termina com um código de saída.
-
-| Situação | Mensagem (resumo) | Código |
+| Situação | O que a mensagem orienta | Código de saída |
 |---|---|---|
-| Entrada vazia, curta ou longa demais | Diz o número de palavras recebido e o limite | 1 |
-| Variável do `.env` ausente ou inválida (incluindo chave ausente) | Indica a variável a corrigir | 2 |
-| Modelo inexistente ou indisponível para a chave (404) | Pede para conferir `LLM_MODEL` | 2 |
-| Chave inválida (401/403; no Gemini, 400) | Pede para conferir `LLM_API_KEY` | 3 |
-| Sem conexão ou URL errada | Pede para conferir a internet e `LLM_BASE_URL` | 3 |
-| Tempo esgotado | Sugere tentar de novo ou aumentar `LLM_TIMEOUT` | 3 |
-| Limite de uso (429) ou provedor fora do ar (5xx) | Pede para tentar mais tarde | 3 |
-| Resposta vazia, JSON inválido, campo faltando, tipo fora da lista ou resposta cortada | Diz o que veio errado | 4 |
-| Erro inesperado (bug) | Aponta para `logs/app.log` | 1 |
+| Entrada vazia, curta ou longa demais | Corrigir o tamanho do texto | 1 |
+| Chave ou outra variável do `.env` ausente ou inválida | Corrigir a variável indicada | 2 |
+| Modelo inexistente ou indisponível | Conferir `LLM_MODEL` | 2 |
+| Chave recusada pelo provedor | Conferir `LLM_API_KEY` | 3 |
+| Sem conexão ou URL errada | Conferir a internet e `LLM_BASE_URL` | 3 |
+| Tempo esgotado | Tentar de novo ou aumentar `LLM_TIMEOUT` | 3 |
+| Limite de uso atingido ou provedor fora do ar | Tentar mais tarde | 3 |
+| Resposta vazia, cortada ou fora do formato | Informa o que veio errado na resposta | 4 |
 
-## Registros (logs)
+## Registros
 
-Cada execução acrescenta linhas em `logs/app.log` (fora do git): início e fim, tamanho da entrada, modelo e parâmetros usados, tempo da chamada, `finish_reason`, tokens gastos e tipo de erro. Os registros **não** guardam a chave, o texto do resumo nem a ficha gerada.
+Cada execução grava em `logs/app.log` o tamanho da entrada, o modelo, os parâmetros, o tempo de resposta, os tokens gastos e o tipo de erro, se houver. A chave, o texto do resumo e a ficha ficam de fora.
 
 ```
-INFO reading_card.cli: input accepted: 996 characters, 142 words
-INFO reading_card.llm_client: calling model=gemini-3.5-flash temperature=0.0 max_tokens=2000 reasoning_effort=low timeout=60.0s
-INFO reading_card.llm_client: model replied in 1.9s finish_reason=stop prompt_tokens=372 completion_tokens=175 total_tokens=547
+INFO reading_card.cli: entrada aceita: 1454 caracteres, 200 palavras
+INFO reading_card.llm_client: chamando model=gemini-3.5-flash temperature=0.0 max_tokens=2000 reasoning_effort=low timeout=180.0s
+INFO reading_card.llm_client: modelo respondeu em 56.5s finish_reason=stop prompt_tokens=564 completion_tokens=204 total_tokens=768
 ```
 
 ## Testes
 
-### Testes automatizados (simulados, sem chamada real)
+### Testes simulados
+
+Os 57 testes automatizados trocam a API por um cliente falso, por isso rodam sem rede, sem chave e sem gastar a cota.
 
 ```powershell
 uv run pytest
 ```
 
-Os testes ficam em `tests/` e substituem o SDK por um cliente falso; não usam rede nem chave. Cobrem:
-
 | Arquivo | O que testa |
 |---|---|
-| `test_input.py` | Validação da entrada (vazia, curta, longa, limites) |
-| `test_config.py` | Carregamento do `.env`: valores padrão, credencial ausente, valores inválidos, chave fora do `repr` |
-| `test_prompt.py` | Preparação da solicitação (mensagens, delimitadores, campos e tipos no prompt) |
-| `test_parser.py` | Respostas simuladas: válida, vazia, cortada, JSON inválido, campo faltando, tipo fora da lista |
-| `test_llm_client.py` | Parâmetros enviados ao modelo e erros simulados do SDK (timeout, conexão, 400, 401, 403, 404, 429, 503) |
-| `test_cli.py` | Execução completa com modelo falso: sucesso, credencial inválida, entrada curta sem chamar o modelo, logs sem segredo nem conteúdo |
+| `test_input.py` | Validação da entrada |
+| `test_config.py` | Leitura do `.env`, com credencial ausente e valores inválidos |
+| `test_prompt.py` | Montagem das instruções enviadas ao modelo |
+| `test_parser.py` | Resposta válida, vazia, cortada e fora do formato |
+| `test_llm_client.py` | Parâmetros da chamada e erros do provedor |
+| `test_cli.py` | Execução completa e registros sem dados sensíveis |
 
-### Testes reais (com o Gemini)
+### Testes reais
 
-Feitos à mão com a chave real e registrados no `RELATORIO_EXECUCAO.md`: os cinco exemplos de `examples/`, credencial ausente, credencial inválida, modelo inexistente, URL inexistente, tempo esgotado e limite de uso.
+Com a chave do Gemini, testei os dez resumos de `examples/` e as principais falhas, entre elas credencial ausente, credencial inválida, falta de conexão e tempo esgotado. Os resultados estão no [relatório de execução](RELATORIO_EXECUCAO.md).
 
 ## Limitações conhecidas
 
-- A ficha reflete só o resumo. Método e limitações costumam vir incompletos no resumo.
-- O modelo pode errar ou resumir demais; a ficha é um ponto de partida para a leitura, não substitui o artigo.
-- O tempo de resposta do Gemini varia muito: de 2 a quase 60 segundos para resumos parecidos. Se der tempo esgotado, rode de novo ou aumente `LLM_TIMEOUT`.
-- O plano gratuito do Gemini permite **20 chamadas por dia por modelo** no `gemini-3.5-flash` (cota `GenerateRequestsPerDayPerProjectPerModel-FreeTier`, conferida em 2026-12-05). Ao passar disso, o programa mostra "Limite de uso do provedor atingido" (429). A cota é separada por modelo: troque `LLM_MODEL` para `gemini-3.5-flash-lite` no `.env` até a cota voltar. O `flash-lite` é mais rápido, mas em um teste preencheu "Limitações" com uma sugestão de pesquisa futura que o `flash` marcou como "não informado".
-- O Gemini responde 400 (e não 401) para chave inválida, com corpo vazio; o programa trata qualquer 400 como chave inválida, porque a requisição é sempre a mesma.
-- No Windows PowerShell 5.1, o envio por `Get-Content ... |` troca acentos por `?`, porque esse terminal envia texto em ASCII para outros programas. Use o PowerShell 7 ou cole o resumo.
+**A ficha depende do que está no resumo.** Muitos autores não descrevem ali as limitações ou os detalhes do método, e esses campos ficam como "não informado" mesmo quando o artigo completo traz a informação. A ficha serve para comparar e escolher leituras, e o artigo ainda precisa ser lido.
 
-## Relatório
+**O programa confere o formato, e o conteúdo fica por conta de quem usa.** Se o modelo interpretar mal uma frase, a ficha pode sair completa e ainda conter um erro. Nos dez exemplos o tipo de estudo foi o esperado, mas essa amostra é pequena para garantir o mesmo acerto em outras áreas. O mesmo resumo também pode gerar textos um pouco diferentes a cada execução.
 
-Evolução por nível, decisões, testes, falhas e uso de IA: [`RELATORIO_EXECUCAO.md`](RELATORIO_EXECUCAO.md).
+**O tempo e a quantidade de uso dependem do plano gratuito do Gemini.** Durante os testes, a resposta levou de 2 a 156 segundos para resumos parecidos, e o limite era de 20 chamadas por dia em cada modelo. Se o tempo se esgotar, aumente `LLM_TIMEOUT`. Se a cota acabar, use outro modelo em `LLM_MODEL` ou espere o dia seguinte.
+
+## Versões por nível
+
+| Nível | Tag |
+|---|---|
+| Básico | [`p0-basico`](https://github.com/IgorPrGv/Project-P0-Softex/tree/p0-basico) |
+| Intermediário | [`p0-intermediario`](https://github.com/IgorPrGv/Project-P0-Softex/tree/p0-intermediario) |
+| Avançado | [`p0-avancado`](https://github.com/IgorPrGv/Project-P0-Softex/tree/p0-avancado) |
 
 ## Licença
 
-MIT. Ver `LICENSE`.
+Distribuído sob a licença MIT, disponível em [`LICENSE`](LICENSE).

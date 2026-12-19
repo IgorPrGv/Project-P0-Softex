@@ -1,73 +1,89 @@
-# Relatório de execução — P0: Ficha de Leitura com LLM
+# Relatório de execução do P0
 
-**Problema:** um estudante que faz revisão de literatura para o TCC precisa transformar o resumo de um artigo em uma ficha de leitura padronizada, porque hoje lê e anota cada artigo à mão e perde tempo comparando trabalhos.
-
-**Provedor e modelo:** Gemini (Google AI Studio, plano gratuito) pelo endpoint compatível com OpenAI, modelo `gemini-3.5-flash`. Python 3.12.14, `openai` 3.65.0.
+A Ficha de Leitura com LLM transforma o resumo de um artigo científico em uma ficha padronizada, para apoiar a revisão de literatura do TCC. O modelo usado é o `gemini-3.5-flash`, no plano gratuito do Google AI Studio.
 
 ## Evolução por nível
 
-| Nível | Tag | O que foi feito |
-|---|---|---|
-| Básico | `p0-basico` | Um arquivo (`reading_card.py`): lê o resumo do terminal, chama o modelo com `temperature=0` e resposta em JSON e imprime a ficha. Chave, URL e modelo no `.env`; `.gitignore`, `.env.example`, `requirements.txt` com versões fixas; dois resumos de exemplo do PLOS ONE. |
-| Intermediário | `p0-intermediario` | O script vira o pacote `reading_card/`, com um módulo por responsabilidade (entrada, configuração, prompt, chamada, resposta, apresentação). Validação da entrada (vazia, menos de 30 ou mais de 600 palavras), da configuração e da resposta (vazia, cortada, JSON inválido, campo faltando, tipo de estudo fora da lista). Cada erro do SDK vira uma mensagem curta com código de saída, sem traceback. Três resumos em português da revista Texto Livre. |
-| Avançado | `p0-avancado` | Temperatura, limite de tokens, timeout, esforço de raciocínio e nível de log configuráveis pelo `.env`. Registros em `logs/app.log` sem chave, resumo ou resposta. 57 testes com pytest, sem rede. Versões documentadas no README. Validação em ambiente limpo. |
+| Nível | O que foi feito |
+|---|---|
+| Básico (`p0-basico`) | Um único arquivo lia o resumo no terminal, chamava o modelo e mostrava a ficha. A chave já ficava fora do código, no `.env`. |
+| Intermediário (`p0-intermediario`) | O código foi dividido em módulos, um para cada etapa do fluxo. O programa passou a conferir a entrada, a configuração e a resposta do modelo, e cada erro ganhou uma mensagem curta no lugar do erro técnico do Python. |
+| Avançado (`p0-avancado`) | Os parâmetros do modelo passaram a ser configurados pelo `.env`. Entraram os registros de execução sem dados sensíveis, os 57 testes automatizados e a validação em ambiente limpo. Os exemplos foram trocados por dez resumos de artigos da minha pesquisa. |
 
 ## Decisões principais
 
 | Decisão | Alternativa considerada | Justificativa |
 |---|---|---|
-| SDK `openai` apontando para o endpoint compatível do Gemini | SDK próprio do Google (`google-genai`) | O mesmo código serve para o Gemini e para a LLM institucional do Devel; trocar de provedor é só mudar `LLM_BASE_URL`, `LLM_MODEL` e `LLM_API_KEY`. |
-| Pedir JSON (`response_format=json_object`) e validar cada campo no `parser.py` | Schema estrito (`json_schema`) | O modo JSON garante o formato, não o conteúdo; há relatos de suporte inconsistente a schema estrito na camada compatível do Gemini. A validação própria pegou a falha de resposta cortada (ver abaixo). |
-| `max_retries=0` no cliente | Deixar o SDK repetir a chamada sozinho (padrão: 2 vezes) | A falha aparece na hora, com mensagem clara, e o comportamento fica testável; repetir em silêncio gastaria a cota diária de 20 chamadas. |
-| `LLM_REASONING_EFFORT=low` no `.env.example` | Só aumentar `max_tokens` | Extrair campos de um resumo não precisa de raciocínio longo; `low` zerou os tokens ocultos e baixou o tempo de resposta. |
-| Pacote na raiz (`reading_card/`) com `requirements.txt` | Layout `src/` com `pyproject.toml` | Quem avalia roda com dois comandos de instalação e `python -m reading_card`, sem passo de instalação do pacote. |
+| Usar o Gemini no computador local | LLM institucional | O enunciado pede execução local, com entrada pelo terminal, e a LLM institucional só responde de dentro da plataforma do curso. |
+| Chamar o Gemini pelo SDK da OpenAI | SDK próprio do Google | Vários provedores aceitam esse mesmo formato, inclusive a LLM institucional. Para trocar de provedor, basta mudar a URL, o modelo e a chave no `.env`. |
+| Pedir a resposta em JSON e conferir cada campo no código | Enviar ao modelo um esquema fechado (`json_schema`) | O modo JSON garante só o formato, então o programa confere os campos e o tipo de estudo. Essa conferência revelou a ficha cortada, descrita nas falhas. O esquema fechado não foi testado e fica como melhoria. |
+| Reduzir o raciocínio do modelo (`LLM_REASONING_EFFORT=low`) | Só aumentar o limite de tokens | Extrair campos de um texto curto dispensa raciocínio longo. Com o valor `low`, as fichas passaram a sair inteiras e mais rápido. |
+| Desligar a repetição automática de chamadas | Manter as duas repetições padrão do SDK | Cada repetição gastaria parte das 20 chamadas diárias sem avisar o usuário. Agora a falha aparece na primeira tentativa, e a pessoa decide se tenta de novo. |
 
 ## Testes e resultados
 
-**Reais:** com a chave real do Gemini, em 2026-12-05. **Simulados:** com pytest e cliente falso no lugar do SDK, sem rede (`uv run pytest`: 57 testes, todos passando).
+Os testes reais usaram a chave do Gemini. Os simulados rodam com pytest e um cliente falso, e os 57 passaram. Os resumos usados de T01 a T03 foram depois substituídos pelos dez exemplos atuais, avaliados no T14.
 
 | Teste | Entrada ou situação | Resultado esperado | Resultado obtido | Tipo |
 |---|---|---|---|---|
-| T01 | Resumo em inglês, estudo empírico (PLOS ONE) | Ficha em português, `empirico`, números preservados | Ok: `empirico`, R² = 0,10 e 374 pacientes mantidos | Real |
-| T02 | Resumo em inglês, revisão (PLOS ONE) | `revisao`; "Dados: não informado" | Ok | Real |
-| T03 | 3 resumos em português (Texto Livre) | `empirico`, `revisao`, `proposta_de_metodo`; "Limitações: não informado" | Ok nos 3 com `gemini-3.5-flash` | Real |
-| T04 | Entrada com 2 palavras | Recusa antes de chamar o modelo; código 1 | "Texto curto demais (2 palavras)..."; código 1 | Real e simulado |
-| T05 | `LLM_API_KEY` vazia (credencial ausente) | Mensagem pedindo a chave; código 2 | "LLM_API_KEY não foi definida..."; código 2 | Real e simulado |
-| T06 | Chave inválida (credencial inválida) | Mensagem sobre a chave, sem traceback e sem mostrar a chave; código 3 | Gemini respondeu 400 (não 401); "O provedor recusou a requisição (400)..."; código 3 | Real e simulado |
-| T07 | `LLM_MODEL=gemini-2.5-flash` (bloqueado para chaves novas) | Mensagem sobre o modelo; código 2 | "Modelo ... não encontrado ou indisponível..."; código 2 | Real e simulado |
-| T08 | `LLM_BASE_URL` inexistente | Falha de comunicação; código 3 | "Não foi possível conectar..."; código 3 | Real e simulado |
-| T09 | `LLM_TIMEOUT=0.5` | Tempo esgotado; código 3 | "O modelo não respondeu em 0.5 segundos..."; código 3 | Real e simulado |
-| T10 | Mais de 20 chamadas no dia | Limite de uso; código 3 | "Limite de uso do provedor atingido..."; código 3 | Real e simulado |
-| T11 | Resposta cortada, vazia, JSON inválido, campo faltando, tipo fora da lista | Erro de resposta; código 4 | Ok em todos | Simulado |
-| T12 | Execução completa com modelo falso | Log sem chave, resumo ou resposta | Ok | Simulado |
-| T13 | Ambiente limpo: cópia do repositório, `uv venv` + `uv pip install`, `.env` novo | Instala, testes passam, ficha gerada | Ok (também pelo caminho `python -m venv` + `pip`) | Real |
+| T01 | Resumo em inglês de um estudo empírico | Ficha em português, com os números do texto | Tipo `empirico`, com R² = 0,10 e 374 pacientes mantidos | Real |
+| T02 | Resumo em inglês de uma revisão | Tipo `revisao`, sem dados próprios | Como esperado | Real |
+| T03 | Três resumos em português | Um tipo diferente para cada resumo | Os três tipos como esperado | Real |
+| T04 | Texto com 2 palavras | Recusa antes de chamar o modelo | "Texto curto demais (2 palavras)" | Real e simulado |
+| T05 | Credencial ausente | Aviso de que falta a chave | "LLM_API_KEY não foi definida" | Real e simulado |
+| T06 | Credencial inválida | Aviso sobre a chave, sem mostrá-la | O Gemini respondeu 400, e o programa pediu para conferir a chave | Real e simulado |
+| T07 | Modelo indisponível para a chave | Aviso sobre o modelo | "Modelo não encontrado ou indisponível" | Real e simulado |
+| T08 | URL inexistente | Aviso de falha de comunicação | "Não foi possível conectar" | Real e simulado |
+| T09 | Limite de espera de 0,5 segundo | Aviso de tempo esgotado | "O modelo não respondeu em 0.5 segundos" | Real e simulado |
+| T10 | Mais de 20 chamadas no dia | Aviso de limite de uso | "Limite de uso do provedor atingido" | Real e simulado |
+| T11 | Resposta vazia, cortada ou fora do formato | Erro que explica o que veio errado | Como esperado em todos os casos | Simulado |
+| T12 | Execução completa com modelo falso | Registros sem chave, resumo ou ficha | Como esperado | Simulado |
+| T13 | Cópia do repositório em ambiente limpo, seguindo o README | Instalação, testes e ficha funcionando | Como esperado, com uv e com pip | Real |
+| T14 | Os dez resumos de `examples/` | Tipo previsto em `FONTES.md` e limitações só onde o resumo declara | Os dez tipos como esperado e limitações preenchidas nos dois resumos que as declaram | Real |
 
 ## Falhas e limitações
 
-**1. Acentos trocados por `?` (Básico).** Ao enviar um resumo por `Get-Content arquivo | python ...`, o texto chegava com `?` no lugar dos acentos. Identifiquei comparando a ficha com o resumo original. O Python lia a entrada na codificação do Windows (cp1252), e o Windows PowerShell 5.1 manda texto em ASCII para outros programas. Tratamento: a entrada e a saída passaram a usar UTF-8; no PowerShell 7 funciona. **Permanece** no PowerShell 5.1, porque a perda acontece antes de o texto chegar ao programa; está nas limitações do README.
+### A ficha vinha cortada
 
-**2. Modelo indisponível, erro 404 (Básico).** O primeiro teste real terminou com um traceback longo de `NotFoundError`. A mensagem do Google dizia que o `gemini-2.5-flash` não está mais disponível para usuários novos, embora apareça na lista de modelos da chave. Tratamento: troca para `gemini-3.5-flash` e, no Intermediário, o 404 passou a gerar uma mensagem curta pedindo para conferir `LLM_MODEL`.
+Com o limite de 800 tokens, quatro dos cinco resumos de teste voltaram incompletos. O programa percebeu o corte porque confere o motivo de parada que o Gemini envia junto com a resposta.
 
-**3. Ficha cortada pelo raciocínio oculto (Intermediário).** Com `max_tokens=800`, 4 dos 5 exemplos terminaram com "A resposta do modelo foi cortada", e o 5º passou de 60 segundos. Identificado pela validação de `finish_reason` no `parser.py`. Medindo os tokens: `completion_tokens=31`, mas cerca de 765 tokens consumidos sem aparecer na resposta. O `gemini-3.5-flash` "pensa" antes de responder, e esse raciocínio conta no limite. Tratamento: `LLM_REASONING_EFFORT=low` (zero tokens ocultos e resposta em 2 a 5 segundos) e limite padrão de 2000 tokens.
+A medição dos tokens mostrou a causa. A ficha tinha usado só 31, enquanto cerca de 765 foram para o raciocínio oculto do modelo, que também conta no limite. Para corrigir, reduzi esse raciocínio e aumentei o limite para 2000 tokens. Depois disso, as fichas saíram inteiras.
 
-**4. Cota diária de 20 chamadas (Avançado).** Durante a validação em ambiente limpo, toda chamada passou a devolver 429. O detalhe do erro mostrou a cota `GenerateRequestsPerDayPerProjectPerModel-FreeTier` com valor 20 e espera de cerca de 15,7 horas. O programa já tratava o 429 com mensagem clara. **Permanece**, porque é regra do plano gratuito. A cota é separada por modelo, então trocar `LLM_MODEL` para `gemini-3.5-flash-lite` contorna o limite sem mudar o código. Nesse modelo, um resumo sem limitações explícitas recebeu uma frase sobre pesquisas futuras no campo "Limitações", o que o `flash` não fez.
+### O modelo escolhido não estava disponível
 
-**Outras limitações:** a ficha só reflete o resumo; o tempo de resposta do Gemini varia de 2 a quase 60 segundos; o Gemini responde 400 com corpo vazio para chave inválida, então o programa trata qualquer 400 como chave inválida.
+O primeiro teste real terminou em um erro 404, com uma mensagem técnica longa. O texto do erro informava que o `gemini-2.5-flash` não aceita mais usuários novos, embora ainda apareça na lista de modelos da chave. Troquei para o `gemini-3.5-flash` e, no Intermediário, esse erro ganhou uma mensagem curta que pede para conferir o nome do modelo.
+
+### A cota e a lentidão do plano gratuito
+
+Durante a validação em ambiente limpo, todas as chamadas passaram a falhar com o erro 429. O detalhe do erro mostrava que eu tinha atingido o limite de 20 chamadas por dia. Mais tarde, ao testar os dez exemplos atuais, o problema foi outro, porque quatro chamadas passaram dos 60 segundos de espera. Os registros mostraram respostas de 30 a 156 segundos, contra 2 a 5 segundos nos primeiros testes.
+
+O programa já encerrava os dois casos com uma mensagem clara. Para concluir os testes, aumentei o tempo de espera e repeti as chamadas que falharam. Depois, a espera padrão passou de 60 para 180 segundos, para que a demora não impeça o uso por quem segue o README. A limitação permanece porque depende do serviço do Google, e o README explica como contornar cada caso.
+
+### O mesmo resumo mudava de tipo
+
+Antes de gravar o vídeo, repeti cinco vezes o resumo do robô quadrúpede. Em quatro execuções o tipo de estudo saiu como `empirico`, e só em uma como `proposta_de_metodo`, que era o esperado. O artigo propõe um método e também o testa com dados, e as instruções só listavam os tipos, sem explicar a diferença entre eles.
+
+A correção foi definir cada tipo nas instruções e pedir a escolha pela contribuição principal do trabalho. Depois disso, repeti os testes com os dez exemplos, e os tipos saíram como esperado. A temperatura zero reduz a variação, mas não garante a mesma resposta em todas as execuções.
+
+### O que a conferência não cobre
+
+O programa confere o formato da resposta, mas não sabe se o modelo interpretou bem o resumo. Em uma das fichas do T14, por exemplo, um valor saiu com ponto decimal em vez de vírgula. Por isso, a ficha ainda precisa da leitura de quem usa.
 
 ## Uso de IA no desenvolvimento
 
 | Ferramenta | Tarefa delegada | Resultado aproveitado | Correções ou alterações feitas por mim | Forma de verificação |
 |---|---|---|---|---|
-| Claude Code (Claude Opus 5.5) | Ler o enunciado e os fóruns; propor e comparar ideias de problema | Critérios para escolher o problema; escolha da ficha de leitura | Rejeitei a primeira ideia (reclamações de banco) por não ser uma necessidade minha e escolhi um problema do meu TCC | Comparei com os critérios do enunciado |
-| Claude Code | Rascunhar requisitos, campos da ficha e arquitetura | Campos, módulos, mapa de erros | Pedi fontes para as práticas de engenharia; troquei o fluxo de branches para `develop` + `main`; pedi nomes em inglês e uso do uv; vetei artigos do arXiv como exemplos (não revisados por pares) | Revisão dos documentos; fontes consultadas |
-| Claude Code | Escrever o código do Básico e do Intermediário | `reading_card.py`, depois o pacote `reading_card/` | Revisei o código e fiz os commits e PRs | Testes reais com a minha chave; testes simulados |
-| Claude Code | Diagnosticar o 404 e a ficha cortada | Troca de modelo; `LLM_REASONING_EFFORT` | — | Chamadas mínimas e medição de tokens antes e depois |
-| Claude Code | Avançado: configuração, logs, testes pytest, validação em ambiente limpo, rascunho deste relatório | 57 testes; logs sem dados sensíveis | Revisei e reescrevi a reflexão final | `uv run pytest`; execução em cópia limpa do repositório |
+| Claude Code (Claude Opus 5.5) | Rascunhar os requisitos, os campos da ficha e a arquitetura | Campos, módulos e erros previstos | Mudei o fluxo de branches, pedi nomes em inglês no código e o uso do uv | Leitura dos documentos antes de começar o código |
+| Claude Code | Escrever o código, os testes e os rascunhos do README e deste relatório, e diagnosticar a ficha cortada e a variação do tipo de estudo | Pacote `reading_card/`, 57 testes, ajuste do raciocínio do modelo, definição dos tipos nas instruções e documentação | Revisei o código, fiz os commits e os pull requests e troquei os exemplos por artigos da minha pesquisa | Testes com a minha chave, `pytest` e execução em ambiente limpo |
 
 ## Reflexão final
 
-> **[RASCUNHO — reescrever com as suas palavras]**
+O principal aprendizado com esse projeto foi 2 práticas que praticamente são a base dessa área de engenharia de IA. A primeira é estruturar a resposta do modelo, e a segunda é tratar os erros. Mesmo aplicadas aqui de forma simples, elas já deram uma ideia dos tipos de problema que podem aparecer em uma aplicação real. Com a resposta em JSON e campos definidos, o programa consegue conferir cada parte antes de mostrar a ficha. Quando algo falha, o usuário recebe uma mensagem que explica o que fazer.
 
-- **Principal aprendizado:** o modelo devolver "um JSON" não quer dizer que a resposta esteja certa. Duas das falhas reais (ficha cortada e 400 para chave inválida) só apareceram com chamadas reais, e só ficaram claras porque cada etapa validava o que recebia.
-- **Competência mais desenvolvida:** C03, tratar falhas sem expor informação sensível: cada erro do provedor virou uma mensagem que diz o que fazer, e os logs guardam só o necessário.
-- **O que ainda precisa melhorar:** avaliar a qualidade da ficha de forma sistemática (hoje confiro à mão, em cinco exemplos) e reduzir a dependência da cota gratuita.
+O caso da ficha cortada mostrou a importância das duas. Descobri que o limite de tokens também inclui o raciocínio oculto do modelo, que consumiu quase todo o espaço da resposta. Sem a conferência, a causa seria bem mais difícil de encontrar. Esse cuidado deve voltar nos próximos projetos, porque qualquer aplicação com LLM precisa definir esse limite e verificar se a resposta chegou inteira.
+
+A competência que mais desenvolvi foi a C03, de integração com serviços externos, principalmente no tratamento das falhas do Gemini. Ainda preciso aprimorar a avaliação das fichas, porque comparei só o tipo de estudo com o esperado, em dez resumos. O próximo passo seria conferir também os outros campos.
+
+## Vídeo de demonstração
+
+A demonstração está [no YouTube](https://youtu.be/R86A6NWDGBM).
