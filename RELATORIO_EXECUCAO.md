@@ -73,8 +73,8 @@ O programa confere o formato da resposta, mas não sabe se o modelo interpretou 
 
 | Ferramenta | Tarefa delegada | Resultado aproveitado | Correções ou alterações feitas por mim | Forma de verificação |
 |---|---|---|---|---|
-| Claude Code (Claude Opus 5.5) | Rascunhar os requisitos, os campos da ficha e a arquitetura | Campos, módulos e erros previstos | Mudei o fluxo de branches, pedi nomes em inglês no código e o uso do uv | Leitura dos documentos antes de começar o código |
-| Claude Code | Escrever o código, os testes e os rascunhos do README e deste relatório, e diagnosticar a ficha cortada e a variação do tipo de estudo | Pacote `reading_card/`, 57 testes, ajuste do raciocínio do modelo, definição dos tipos nas instruções e documentação | Revisei o código, fiz os commits e os pull requests e troquei os exemplos por artigos da minha pesquisa | Testes com a minha chave, `pytest` e execução em ambiente limpo |
+| Claude Code (Claude Opus 5.5) | Rascunhar os requisitos, os campos da ficha e a arquitetura | Campos, módulos e erros previstos | Troquei o problema inicial por um da minha pesquisa, mudei o fluxo de branches e pedi nomes em inglês no código e o uso do uv | Leitura dos documentos antes de começar o código |
+| Claude Code | Escrever o código, os testes e os rascunhos do README e deste relatório, e diagnosticar a ficha cortada e a variação do tipo de estudo | Pacote `reading_card/`, 57 testes, ajuste do raciocínio do modelo, definição dos tipos nas instruções e documentação | Analisei a arquitetura, revisei o que era feito e tirei o que não estava da melhor forma, conferi rodando o programa e os testes, fiz os commits e os pull requests e troquei os exemplos por artigos da minha pesquisa | Testes com a minha chave, `pytest` e execução em ambiente limpo |
 
 ## Reflexão final
 
