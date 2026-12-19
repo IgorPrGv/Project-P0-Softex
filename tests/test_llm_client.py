@@ -1,4 +1,4 @@
-"""Model call with a fake client: request parameters and simulated SDK errors."""
+"""Model call tests with a fake client."""
 
 import openai
 import pytest

@@ -1,4 +1,4 @@
-"""Terminal entry point: read the abstract, run the flow and print the result."""
+"""Terminal entry point."""
 
 import logging
 import sys
@@ -20,7 +20,7 @@ MAX_WORDS = 600
 
 
 def read_abstract() -> str:
-    """Read from stdin: until an empty line when typed, or the whole input when piped."""
+    """Read the abstract typed or piped in the terminal."""
     if not sys.stdin.isatty():
         sys.stdin.reconfigure(encoding="utf-8")
         return sys.stdin.read().strip()
@@ -34,7 +34,7 @@ def read_abstract() -> str:
 
 
 def validate_abstract(abstract: str) -> str:
-    """Reject empty, too short or too long input before spending a model call."""
+    """Reject empty, too short or too long input."""
     words = len(abstract.split())
     if words == 0:
         raise InvalidInput("Nenhum texto recebido. Cole o resumo do artigo.")
@@ -62,11 +62,11 @@ def show_card(card: ReadingCard) -> None:
 def run() -> None:
     settings = load_settings()
     abstract = validate_abstract(read_abstract())
-    # Only the size is logged: the abstract itself stays out of the logs.
-    logger.info("input accepted: %d characters, %d words", len(abstract), len(abstract.split()))
+    # Log only the size, never the abstract.
+    logger.info("entrada aceita: %d caracteres, %d palavras", len(abstract), len(abstract.split()))
     reply = request_completion(settings, build_messages(abstract))
     card = parse_reply(reply)
-    logger.info("reading card created: tipo_estudo=%s", card.tipo_estudo.value)
+    logger.info("ficha criada: tipo_estudo=%s", card.tipo_estudo.value)
     show_card(card)
 
 
@@ -75,21 +75,21 @@ def main() -> int:
     sys.stderr.reconfigure(encoding="utf-8")
     load_dotenv()
     setup_logging()
-    logger.info("run started")
+    logger.info("execução iniciada")
     try:
         run()
     except ReadingCardError as error:
-        logger.warning("run failed: %s exit_code=%d", type(error).__name__, error.exit_code)
+        logger.warning("execução encerrada com erro: %s exit_code=%d", type(error).__name__, error.exit_code)
         print(f"Erro: {error.message}", file=sys.stderr)
         return error.exit_code
     except KeyboardInterrupt:
-        logger.info("run cancelled by the user")
+        logger.info("execução cancelada pelo usuário")
         print("\nCancelado.", file=sys.stderr)
         return 130
     except Exception:
-        # Unknown bug: full traceback goes to the log file, the user gets a short message.
-        logger.exception("unexpected error")
+        # The full traceback goes only to the log file.
+        logger.exception("erro inesperado")
         print(f"Erro inesperado. Detalhes técnicos em {LOG_FILE}.", file=sys.stderr)
         return 1
-    logger.info("run finished")
+    logger.info("execução concluída")
     return 0

@@ -1,4 +1,4 @@
-"""Input validation: rejected before any model call."""
+"""Input validation tests."""
 
 import pytest
 

@@ -1,7 +1,4 @@
-"""Load and validate the settings from the environment (.env file).
-
-Every model parameter lives here, so it can change without touching the core code.
-"""
+"""Load and validate the settings from the .env file."""
 
 import os
 from collections.abc import Mapping
@@ -11,29 +8,28 @@ from dotenv import load_dotenv
 
 from reading_card.errors import InvalidConfig, MissingCredential
 
-DEFAULT_TIMEOUT_SECONDS = 60.0
+DEFAULT_TIMEOUT_SECONDS = 180.0
 DEFAULT_TEMPERATURE = 0.0
-# Reasoning models count hidden "thinking" tokens in this limit, so it needs headroom:
-# with 800, gemini-3.5-flash cut the answer in 4 of 5 examples (2026-12-05).
+# Includes the hidden reasoning tokens of the model.
 DEFAULT_MAX_TOKENS = 2000
 REASONING_EFFORTS = ("none", "low", "medium", "high")
 
 
 @dataclass(frozen=True)
 class Settings:
-    # repr=False keeps the key out of logs and tracebacks.
+    # Keep the key out of logs and tracebacks.
     api_key: str = field(repr=False)
     base_url: str
     model: str
     timeout: float = DEFAULT_TIMEOUT_SECONDS
     temperature: float = DEFAULT_TEMPERATURE
     max_tokens: int = DEFAULT_MAX_TOKENS
-    # Empty means the parameter is not sent (for providers that do not accept it).
+    # If empty, the parameter is not sent.
     reasoning_effort: str = ""
 
 
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
-    """Read the settings from `env` (default: the .env file plus the process environment)."""
+    """Read the settings from the environment."""
     if env is None:
         load_dotenv()
         env = os.environ
@@ -84,7 +80,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
 
 
 def _read_number(env: Mapping[str, str], name: str, default, kind):
-    """Read an optional number; empty or missing means the default."""
+    """Read an optional number or return the default."""
     text = env.get(name, "").strip()
     if not text:
         return default

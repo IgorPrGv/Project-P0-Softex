@@ -1,4 +1,4 @@
-"""Handling simulated model replies."""
+"""Model reply tests."""
 
 import json
 

@@ -1,7 +1,4 @@
-"""Turn the model reply into a validated ReadingCard.
-
-JSON mode guarantees the format, not the content, so every field is checked here.
-"""
+"""Validate the model reply and build the reading card."""
 
 import json
 import unicodedata
@@ -44,7 +41,7 @@ def parse_reply(reply: ModelReply) -> ReadingCard:
 
 
 def _strip_code_fence(text: str) -> str:
-    """Some models wrap JSON in ```json ... ``` even in JSON mode."""
+    """Remove the Markdown code block around the JSON."""
     if text.startswith("```"):
         text = text.split("\n", 1)[1] if "\n" in text else ""
         text = text.rsplit("```", 1)[0]
@@ -52,7 +49,7 @@ def _strip_code_fence(text: str) -> str:
 
 
 def _parse_study_type(value: str) -> StudyType:
-    # Accept "Empírico" or "proposta de método" as the same value.
+    # Ignore accents, case and spaces.
     normalized = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode()
     normalized = normalized.strip().lower().replace(" ", "_")
     try:

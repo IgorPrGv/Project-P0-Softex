@@ -1,15 +1,8 @@
-"""Domain errors: each one carries a short message for the user and an exit code.
-
-Exit codes:
-    1  invalid input
-    2  invalid or missing configuration
-    3  failure talking to the LLM provider
-    4  response from the model could not be used
-"""
+"""Application errors, each with a user message and an exit code."""
 
 
 class ReadingCardError(Exception):
-    """Base class for every error the application reports to the user."""
+    """Base class for the application errors."""
 
     exit_code = 1
 

@@ -1,9 +1,4 @@
-"""Configure execution logs.
-
-Logs go to logs/app.log (ignored by git). They record what helps to understand a run
-(model, duration, input size, finish reason, token usage, error type) and never the
-API key, the abstract or the model answer.
-"""
+"""Configure the execution logs."""
 
 import logging
 import os
@@ -15,7 +10,7 @@ LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
 
 
 def setup_logging(level_name: str | None = None) -> None:
-    """Send the application logs to logs/app.log. LOG_LEVEL defaults to INFO."""
+    """Write the application logs to logs/app.log."""
     level_name = (level_name or os.environ.get("LOG_LEVEL") or "INFO").strip().upper()
     level = logging.getLevelNamesMapping().get(level_name, logging.INFO)
 
@@ -30,6 +25,6 @@ def setup_logging(level_name: str | None = None) -> None:
     app_logger.handlers = [handler]
     app_logger.propagate = False
 
-    # SDK and HTTP libraries stay quiet: their DEBUG output can include request bodies.
+    # Library logs could expose the request content.
     for name in ("openai", "httpx", "httpx2", "httpcore", "httpcore2"):
         logging.getLogger(name).setLevel(logging.WARNING)

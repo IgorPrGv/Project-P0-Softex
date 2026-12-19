@@ -1,9 +1,9 @@
-"""Shared test helpers. No test makes a real call to the LLM."""
+"""Shared test helpers."""
 
 import json
 from types import SimpleNamespace
 
-import httpx2  # HTTP library used by the openai SDK; needed to build its exceptions
+import httpx2  # needed to build the SDK errors
 import openai
 import pytest
 
@@ -18,7 +18,6 @@ VALID_CARD = {
     "limitacoes": "não informado",
 }
 
-# Long enough to pass the input validation (30 to 600 words).
 SAMPLE_ABSTRACT = (
     "This retrospective cohort study evaluated whether machine learning can predict weight "
     "gain after kidney transplantation using routine clinical and demographic variables "
@@ -42,7 +41,7 @@ def settings() -> Settings:
 
 
 class FakeClient:
-    """Stands in for openai.OpenAI: records the request and returns or raises what it was given."""
+    """Fake OpenAI client."""
 
     def __init__(self, content=None, finish_reason="stop", error=None, choices=True):
         self.content = content
@@ -72,7 +71,7 @@ _REQUEST = httpx2.Request("POST", "https://example.test/v1/chat/completions")
 
 
 def status_error(cls, status_code: int):
-    """Build an SDK error the same way the SDK does for an HTTP error response."""
+    """Build an SDK error from an HTTP status."""
     response = httpx2.Response(status_code, request=_REQUEST)
     return cls("error from provider", response=response, body=None)
 

@@ -1,7 +1,4 @@
-"""Whole run through main(), with the model replaced by a fake client.
-
-Also checks that the log file does not keep the key, the abstract or the answer.
-"""
+"""End-to-end tests with a fake client."""
 
 import io
 
@@ -21,11 +18,11 @@ ENV = {
 
 @pytest.fixture
 def run_app(monkeypatch, tmp_path, capsys):
-    """Run main() in a temporary folder with a fake model; return (exit code, out, err, log)."""
+    """Run main() in a temporary folder with a fake client."""
 
     def _run(abstract: str, client):
         monkeypatch.chdir(tmp_path)
-        # load_dotenv would find the developer's real .env; the test sets its own variables.
+        # Do not read the real .env file.
         monkeypatch.setattr(cli, "load_dotenv", lambda: None)
         monkeypatch.setattr(config, "load_dotenv", lambda: None)
         for name in ("LLM_TIMEOUT", "LLM_TEMPERATURE", "LLM_MAX_TOKENS", "LLM_REASONING_EFFORT"):
@@ -75,4 +72,4 @@ def test_log_keeps_no_secret_abstract_or_answer(run_app):
     assert SECRET_KEY not in log
     assert SAMPLE_ABSTRACT[:40] not in log
     assert VALID_CARD["problema"] not in log
-    assert "input accepted" in log
+    assert "entrada aceita" in log

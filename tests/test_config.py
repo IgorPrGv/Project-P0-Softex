@@ -1,4 +1,4 @@
-"""Loading the configuration, including missing credential."""
+"""Configuration tests."""
 
 import pytest
 

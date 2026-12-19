@@ -1,4 +1,4 @@
-"""Call the OpenAI-compatible endpoint and turn SDK errors into domain errors."""
+"""Call the LLM and translate its errors."""
 
 import logging
 import time
@@ -26,7 +26,7 @@ class ModelReply:
 
 
 def create_client(settings: Settings) -> OpenAI:
-    # max_retries=0: failures surface at once, with a clear message, instead of silent retries.
+    # Show failures at once instead of retrying.
     return OpenAI(
         api_key=settings.api_key,
         base_url=settings.base_url,
@@ -36,13 +36,13 @@ def create_client(settings: Settings) -> OpenAI:
 
 
 def request_completion(settings: Settings, messages: list[dict], client=None) -> ModelReply:
-    """Send the messages and return the raw reply. `client` can be replaced in tests."""
+    """Send the messages and return the model reply."""
     client = client or create_client(settings)
     options = {}
     if settings.reasoning_effort:
         options["reasoning_effort"] = settings.reasoning_effort
     logger.info(
-        "calling model=%s temperature=%s max_tokens=%s reasoning_effort=%s timeout=%ss",
+        "chamando model=%s temperature=%s max_tokens=%s reasoning_effort=%s timeout=%ss",
         settings.model, settings.temperature, settings.max_tokens,
         settings.reasoning_effort or "-", settings.timeout,
     )
@@ -57,9 +57,9 @@ def request_completion(settings: Settings, messages: list[dict], client=None) ->
             **options,
         )
     except openai.OpenAIError as error:
-        # Only the error class and HTTP status are logged, never the response body.
+        # Log only the error type and status.
         logger.warning(
-            "model call failed after %.1fs: %s status=%s",
+            "chamada ao modelo falhou em %.1fs: %s status=%s",
             time.perf_counter() - started, type(error).__name__,
             getattr(error, "status_code", "-"),
         )
@@ -67,12 +67,12 @@ def request_completion(settings: Settings, messages: list[dict], client=None) ->
 
     elapsed = time.perf_counter() - started
     if not response.choices:
-        logger.info("model replied in %.1fs with no choices", elapsed)
+        logger.info("modelo respondeu em %.1fs sem conteúdo", elapsed)
         return ModelReply(content=None, finish_reason=None)
     choice = response.choices[0]
     usage = getattr(response, "usage", None)
     logger.info(
-        "model replied in %.1fs finish_reason=%s prompt_tokens=%s completion_tokens=%s total_tokens=%s",
+        "modelo respondeu em %.1fs finish_reason=%s prompt_tokens=%s completion_tokens=%s total_tokens=%s",
         elapsed, choice.finish_reason,
         getattr(usage, "prompt_tokens", "-"), getattr(usage, "completion_tokens", "-"),
         getattr(usage, "total_tokens", "-"),
@@ -81,8 +81,8 @@ def request_completion(settings: Settings, messages: list[dict], client=None) ->
 
 
 def _to_domain_error(error: openai.OpenAIError, settings: Settings) -> Exception:
-    """Translate an SDK error into a domain error with a message for the user."""
-    # APITimeoutError is a subclass of APIConnectionError, so it must come first.
+    """Translate an SDK error into an application error."""
+    # Timeout is also a connection error, so check it first.
     if isinstance(error, openai.APITimeoutError):
         return RequestTimeout(
             f"O modelo não respondeu em {settings.timeout:g} segundos. Tente de novo "
@@ -95,7 +95,7 @@ def _to_domain_error(error: openai.OpenAIError, settings: Settings) -> Exception
     if isinstance(error, (openai.AuthenticationError, openai.PermissionDeniedError)):
         return InvalidCredential("A chave foi recusada pelo provedor. Confira LLM_API_KEY no .env.")
     if isinstance(error, openai.BadRequestError):
-        # Gemini answers 400 (not 401) when the API key is invalid (verified 2026-12-05).
+        # Gemini returns 400 for an invalid key.
         return InvalidCredential(
             "O provedor recusou a requisição (400). No Gemini isso indica chave inválida: "
             "confira LLM_API_KEY no .env."
